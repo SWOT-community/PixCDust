@@ -1,8 +1,12 @@
+from pathlib import Path
+from types import SimpleNamespace
 from typing import IO
 
+import earthaccess
 import fsspec
 
 from pixcdust.downloaders.hydroweb_next import Downloader
+from pixcdust.downloaders.podaac import PodaacDownloader, PodaacVirtualFile
 from pixcdust.downloaders.virtual_file import VirtualFile
 
 CONTENT = b"\x89HDF\r\n\x1a\n"
@@ -61,3 +65,26 @@ def test_download_lazy(tmp_path):
 
     assert [f.name for f in files] == ["a.nc", "b.nc"]
     assert not list(tmp_path.iterdir())  # nothing downloaded
+
+
+def test_podaac_virtual_file(monkeypatch, tmp_path):
+    url = "https://archive.podaac/SWOT_L2_HR_PIXC_x.nc"
+    monkeypatch.setattr(earthaccess, "open", lambda urls: [f"opened {urls[0]}"])
+    monkeypatch.setattr(
+        earthaccess,
+        "download",
+        lambda urls, local_path: [Path(local_path) / urls[0].rsplit("/", 1)[-1]],
+    )
+    vf = PodaacVirtualFile(url)
+
+    assert vf.name == "SWOT_L2_HR_PIXC_x.nc"
+    assert vf.open() == f"opened {url}"
+    assert vf.download(tmp_path) == tmp_path / "SWOT_L2_HR_PIXC_x.nc"
+
+
+def test_podaac_virtual_files_keep_nc():
+    granule = SimpleNamespace(data_links=lambda: ["https://x/a.nc", "https://x/a.xml"])
+    downloader = PodaacDownloader.__new__(PodaacDownloader)
+    downloader.search_results = [granule]
+
+    assert [f.name for f in downloader._virtual_files()] == ["a.nc"]
