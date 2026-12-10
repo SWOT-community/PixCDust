@@ -27,6 +27,8 @@ import shapely
 import tqdm
 from eodag import EODataAccessGateway, SearchResult, setup_logging
 
+from pixcdust.downloaders.virtual_file import VirtualFile
+
 HELP_MESSAGE = """
 Download products from hydroweb.next (https://hydroweb.next.theia-land.fr)
 using py_hydroweb (https://pypi.org/project/py-hydroweb/)
@@ -192,6 +194,30 @@ class Downloader(ABC):
             print(
                 f"No files downloaded! Verify API-KEY and/or product search configuration. {self.search_results}"
             )
+
+    def download_lazy(self, tolerance: float | None = None) -> list[VirtualFile]:
+        """Search files according to the query without downloading them.
+
+        Args:
+            tolerance: Maximum tolerance of the geometry simplification.
+                Cf `self._explode_simplify_geometry`.
+
+        Returns:
+            Virtual files to open or download later.
+        """
+        self._search_all(tolerance)
+        return self._virtual_files()
+
+    def _virtual_files(self) -> list[VirtualFile]:
+        """Build virtual files from self.search_results.
+
+        Raises:
+            NotImplementedError: if the backend cannot access files lazily.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} does not support lazy access, "
+            "use search_download instead."
+        )
 
     @abstractmethod
     def setup(self) -> None:
