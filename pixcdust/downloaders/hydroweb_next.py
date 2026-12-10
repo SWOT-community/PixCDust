@@ -146,13 +146,16 @@ class Downloader(ABC):
 
         return geom
 
-    def search_download(self, tolerance: float | None = None) -> None:
-        """Search files according to the query and download them.
+    def _search_all(self, tolerance: float | None = None) -> None:
+        """Run `_search` for each geometry of the query.
 
         Args:
             tolerance: Maximum tolerance of the geometry simplification.
                 Cf `self._explode_simplify_geometry`.
 
+        Raises:
+            AttributeError: if the geometry is not a WKT string,
+                a geopandas.GeoDataFrame or None.
         """
         if self.geometry is None:
             self._search(self.geometry)
@@ -171,6 +174,16 @@ class Downloader(ABC):
                 "geometry should string (WKT) or geopandas.GeoDataFrame, "
                 f"received {type(self.geometry)} instead"
             )
+
+    def search_download(self, tolerance: float | None = None) -> None:
+        """Search files according to the query and download them.
+
+        Args:
+            tolerance: Maximum tolerance of the geometry simplification.
+                Cf `self._explode_simplify_geometry`.
+
+        """
+        self._search_all(tolerance)
 
         # This command actually downloads the matching products
         downloaded_paths = self._download()
