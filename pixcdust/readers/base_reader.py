@@ -111,13 +111,15 @@ class BaseReader:
         Returns:
             Dataset read
         """
+        if self._data is None:
+            raise RuntimeError("data non initialisé : chargez les avant d'y acceder.")
         return self._data
 
     @data.setter
     def data(self, obj: xr.Dataset) -> None:
         self._data = obj
 
-    def to_xarray(self) -> xr.Dataset:
+    def to_xarray(self) -> xr.Dataset | None:
         """Return an xarray.Dataset view from the database loaded.
 
         Returns:
@@ -126,13 +128,16 @@ class BaseReader:
 
         return self.data
 
-    def to_dataframe(self) -> pd.DataFrame:
+    def to_dataframe(self) -> pd.DataFrame | None:
         """Return a pandas.DataFrame view from the database loaded.
 
         Returns:
             DataFrame read.
         """
-        return self.data.to_dataframe()
+        if self._data is not None:
+            return self.data.to_dataframe()
+        else:
+            return None
 
     def to_geodataframe(
         self,

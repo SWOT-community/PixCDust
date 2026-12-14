@@ -127,12 +127,12 @@ class Nc2ZarrConverter(Converter):
                     mode="a",
                     append_dim="points",
                     consolidated=True,
-                    zarr_version=2,
+                    zarr_format=2,
                 )
             else:
                 xr_ds_xarray.to_zarr(
                     path_out,
                     mode="w",
                     consolidated=True,
-                    zarr_version=2,
+                    zarr_format=2,
                 )
