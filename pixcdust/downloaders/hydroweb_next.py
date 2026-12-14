@@ -389,7 +389,7 @@ class DefaultDownloader(Downloader):
         return self.downloaded_paths
 
 
-def PixCDownloader(*args, backend="default", **kwargs):
+def PixCDownloader(*args, backend="default", **kwargs) -> Downloader:
     """Downloader for SWOT Pixel Cloud files from  hydroweb.next initialization.
 
     Keyword Args:

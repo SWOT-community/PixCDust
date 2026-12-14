@@ -1,6 +1,8 @@
 from pathlib import Path
 
+import geopandas as gpd
 import pytest
+from shapely.geometry import Polygon
 
 from pixcdust.tests.init_tests import JsonTestsSettings, init_hydroweb_env
 
@@ -60,20 +62,51 @@ def input_folder(tests_settings: JsonTestsSettings) -> Path:
 
 
 @pytest.fixture(scope="session")
-def input_files(input_folder: Path) -> list[Path]:
-    files: list[Path] = sorted(input_folder.glob("**/*.nc"))
-    assert files, f"aucun .nc dans {input_folder.resolve()}"
+def input_files(request: pytest.FixtureRequest, input_folder: Path) -> list[Path]:
+    real_data = request.config.getoption("--realdata")
+    if real_data:
+        files: list[Path] = sorted(input_folder.glob("**/*.nc"))
+        assert files, f"aucun .nc dans {input_folder.resolve()}"
+    else:
+        files = [SAMPLE_NC]
     return files
 
 
 @pytest.fixture(scope="session")
 def first_file(input_files: list[Path], sample_nc: Path) -> Path:
-    return next(iter(input_files), sample_nc)
+    return input_files[0]
 
 
 @pytest.fixture(scope="session")
 def tmp_folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return tmp_path_factory.mktemp("pixcdust-test")
+
+
+@pytest.fixture(scope="session")
+def lim_area_geom(request: pytest.FixtureRequest) -> gpd.GeoDataFrame:
+    """Geometry used as area of interest of limited area tests."""
+    real_data = request.config.getoption("--realdata")
+    if real_data:
+        lim_area_pol = Polygon(
+            [
+                (-1.50580, 43.39543),
+                (-1.36597, 43.39543),
+                (-1.36597, 43.56471),
+                (-1.50580, 43.56471),
+                (-1.50580, 43.39543),
+            ]
+        )
+    else:
+        lim_area_pol = Polygon(
+            [
+                (-52.76597, 4.46150),
+                (-52.76597, 5.17907),
+                (-52.90580, 5.17907),
+                (-52.90580, 4.46150),
+                (-52.76597, 4.46150),
+            ]
+        )
+    return gpd.GeoDataFrame(index=[0], crs="epsg:4326", geometry=[lim_area_pol])
 
 
 @pytest.fixture()

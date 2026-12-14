@@ -6,7 +6,6 @@ import geopandas as gpd
 import numpy as np
 import pytest
 import xarray as xr
-from shapely.geometry import Polygon
 
 from pixcdust.converters.gpkg import GpkgDGGSProjecter, Nc2GpkgConverter
 from pixcdust.converters.shapefile import Nc2ShpConverter
@@ -15,32 +14,11 @@ from pixcdust.readers import GpkgReader
 from pixcdust.readers.netcdf import NcSimpleReader
 from pixcdust.readers.zarr import ZarrReader
 
-LIM_AREA_POL = Polygon(
-   [
-       (-1.50580, 43.39543),
-       (-1.36597, 43.39543),
-       (-1.36597, 43.56471),
-       (-1.50580, 43.56471),
-       (-1.50580, 43.39543),
-   ]
-)
-#LIM_AREA_POL = Polygon(
-#    [
-#        (4.49543, -52.90580),
-#        (4.49543, -52.76597),
-#        (4.66471, -52.76597),
-#        (4.66471, -52.90580),
-#        (4.49543, -52.90580),
-#    ]
-#)
-LIM_AREA_GEOM = gpd.GeoDataFrame(index=[0], crs="epsg:4326", geometry=[LIM_AREA_POL])
-"""Geometry used as area of interest of limited area tests."""
-
 
 def test_nc_simple_reader_conditions(input_files: list[Path]):
     """Test NcSimpleReader with conditions on variables."""
     # Define conditions
-    conditions : dict[str, dict[str, str | float]] = {
+    conditions: dict[str, dict[str, str | float]] = {
         "height": {"operator": "ge", "threshold": 4},  # height >= 4
         "classification": {"operator": "le", "threshold": 3},  # classification <= 3
         "sig0": {"operator": "gt", "threshold": 15},  # sig0 > 15
@@ -61,7 +39,7 @@ def test_nc_simple_reader_conditions(input_files: list[Path]):
     # Validate the data after filtering
     for var, condition in conditions.items():
         op = condition.get("operator")
-        val : float = float(condition.get("threshold", np.nan))
+        val: float = float(condition.get("threshold", np.nan))
         if op == "ge":
             assert (reader.data[var] >= val).all(), f"{var} not >= {val}"
         elif op == "le":
@@ -107,7 +85,7 @@ def validate_conversion(
         expected_data: Expected data.
         is_longer: Os the expected_data expected to only contain the start of the read_data.
         len_tol: Tolerance for len_tol missing point because of numeric error on lon/lat.
-        sort_var: Is the data ordering different and do we neer to sort them.
+        sort_var: Is the data ordering different and do we need to sort them.
 
     Raises:
         AssertionError: If the data are too different.
@@ -143,16 +121,13 @@ def validate_conversion(
             assert expected_last + len_tol >= len(read_var) >= expected_last - len_tol
 
 
-@pytest.mark.realdata
-def test_convert_zarr_full_area(
-    input_files: list[Path], tmp_folder: Path
-):
+def test_convert_zarr_full_area(input_files: list[Path], tmp_folder: Path):
     """Test zarr conversion without area_of_interest.
 
     It is compared to the input data.
     """
     # Conversion
-    output = str(tmp_folder / "zarr_conv_test_full")
+    output = str(tmp_folder / "zarr_conv_test_full.zarr")
     converted_vars = ["height", "sig0", "classification"]
     pixc = Nc2ZarrConverter(
         input_files,
@@ -167,20 +142,24 @@ def test_convert_zarr_full_area(
 
 
 @pytest.fixture(scope="session")
-def converted_lim_gpkg(input_files, tmp_folder):
-    output_gpkg = str(tmp_folder / "gpkg_conv_test_lim")
+def converted_lim_gpkg(
+    input_files: list[Path], tmp_folder: Path, lim_area_geom: gpd.GeoDataFrame
+) -> str:
+    output_gpkg = str(tmp_folder / "gpkg_conv_test_lim.gpkg")
     converted_vars = ["height", "sig0", "classification"]
     Nc2GpkgConverter(
         input_files,
         variables=converted_vars,
-        area_of_interest=LIM_AREA_GEOM,
+        area_of_interest=lim_area_geom,
     ).database_from_nc(output_gpkg, mode="o")
     return output_gpkg
 
 
-@pytest.mark.realdata
 def test_convert_gpkg_and_zarr_limited_area(
-    input_files : list[Paths], first_file, tmp_folder, converted_lim_gpkg
+    input_files: list[Path],
+    tmp_folder: Path,
+    converted_lim_gpkg: str,
+    lim_area_geom: gpd.GeoDataFrame,
 ):
     """Test geopackage and zarr conversion with area_of_interest.
 
@@ -188,14 +167,14 @@ def test_convert_gpkg_and_zarr_limited_area(
     Note that they are ordered differently with some missing points due tu lon/lat casting.
     """
     # Conversion
-    output_zarr = str(tmp_folder / "zarr_conv_test_lim")
+    output_zarr = str(tmp_folder / "zarr_conv_test_lim.zarr")
     converted_vars = ["height", "sig0", "classification"]
     output_gpkg = converted_lim_gpkg
 
     Nc2ZarrConverter(
         input_files,
         variables=converted_vars,
-        area_of_interest=LIM_AREA_GEOM,
+        area_of_interest=lim_area_geom,
     ).database_from_nc(output_zarr, mode="o")
 
     # Validation
@@ -209,12 +188,13 @@ def test_convert_gpkg_and_zarr_limited_area(
         zarr_read.data,
         is_longer=False,
         len_tol=2,
-        sort_var="longitude",
+        sort_var=True,
     )
 
 
-@pytest.mark.realdata
-def test_convert_shape_limited_area(input_files, first_file, tmp_folder):
+def test_convert_shape_limited_area(
+    input_files: list[Path], tmp_folder: Path, lim_area_geom: gpd.GeoDataFrame
+):
     """Test shapefile conversion with area_of_interest."""
     # Conversion
     output = str(tmp_folder / "shp_conv_test_full")
@@ -223,7 +203,7 @@ def test_convert_shape_limited_area(input_files, first_file, tmp_folder):
     pixc = Nc2ShpConverter(
         input_files,
         variables=converted_vars,
-        area_of_interest=LIM_AREA_GEOM,
+        area_of_interest=lim_area_geom,
     )
     pixc.database_from_nc(output, mode="o")
 
@@ -236,8 +216,7 @@ def test_convert_shape_limited_area(input_files, first_file, tmp_folder):
 
 
 # Test for GpkgDGGSProjecter
-@pytest.mark.realdata
-def test_gpkg_dggs_projecter(converted_lim_gpkg, tmp_folder):
+def test_gpkg_dggs_projecter(converted_lim_gpkg: str, tmp_folder: Path):
     """Test the GpkgDGGSProjecter class by converting a sample Gpkg to a DGGS projection."""
 
     input_gpkg = converted_lim_gpkg
@@ -245,7 +224,7 @@ def test_gpkg_dggs_projecter(converted_lim_gpkg, tmp_folder):
     dggs_res = 10
     healpix = False
     dggs_layer_pattern = "_h3"
-    output_path = str(tmp_folder / "gpkg_dggs_output")
+    output_path = str(tmp_folder / "gpkg_dggs_output.gpkg")
 
     # Create an instance of GpkgDGGSProjecter
     projecter = GpkgDGGSProjecter(

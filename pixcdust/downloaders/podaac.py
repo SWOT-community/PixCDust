@@ -185,7 +185,7 @@ class PodaacDownloader(Downloader):
         ]
 
 
-def PodaacPixCDownloader(*args, **kwargs):
+def PodaacPixCDownloader(*args, **kwargs) -> Downloader:
     """Downloader for SWOT Pixel Cloud files from  PO.DAAC
 
     Keyword Args:
