@@ -3,6 +3,7 @@ import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from pixcdust.downloaders.hydroweb_next import PixCDownloader
 from pixcdust.downloaders.podaac import PodaacPixCDownloader
@@ -16,9 +17,9 @@ class JsonTestsSettings:
     def __init__(self):
         try:
             with open(self._config_path) as f:
-                self._settings = json.load(f)
+                self._settings: dict[str, Any] = json.load(f)
         except FileNotFoundError:
-            self._settings = {}
+            self._settings: dict[str, Any] = {}
 
     @property
     def input_folder(self) -> Path:
@@ -86,7 +87,7 @@ def download_test_data(path_download: Path, backend: str) -> None:
     dates = (
         # LOCALE timezone
         datetime(2024, 8, 1, tzinfo=UTC),
-        datetime(2024, 8, 3, tzinfo=UTC),
+        datetime(2024, 8, 4, tzinfo=UTC),
     )
 
     # geometry = "POLYGON((-1.50580 43.39543,-1.36597 43.39543,-1.36597 43.56471,-1.50580 43.56471,-1.50580 43.39543))"
@@ -101,9 +102,6 @@ def download_test_data(path_download: Path, backend: str) -> None:
         #        geometry, dates, backend=backend, verbose=0, path_download=str(path_download)
     )
     pixcdownloader.search_download()
-
-
-TEST_DATA_COUNT = 2
 
 
 def download_test_data_podaac(path_download: Path) -> None:

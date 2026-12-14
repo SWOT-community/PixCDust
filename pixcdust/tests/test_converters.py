@@ -15,32 +15,32 @@ from pixcdust.readers import GpkgReader
 from pixcdust.readers.netcdf import NcSimpleReader
 from pixcdust.readers.zarr import ZarrReader
 
-# LIM_AREA_POL = Polygon(
-#    [
-#        (-1.50580, 43.39543),
-#        (-1.36597, 43.39543),
-#        (-1.36597, 43.56471),
-#        (-1.50580, 43.56471),
-#        (-1.50580, 43.39543),
-#    ]
-# )
 LIM_AREA_POL = Polygon(
-    [
-        (-52.90580, 4.49543),
-        (-52.76597, 4.49543),
-        (-52.76597, 4.66471),
-        (-52.90580, 4.66471),
-        (-52.90580, 4.49543),
-    ]
+   [
+       (-1.50580, 43.39543),
+       (-1.36597, 43.39543),
+       (-1.36597, 43.56471),
+       (-1.50580, 43.56471),
+       (-1.50580, 43.39543),
+   ]
 )
+#LIM_AREA_POL = Polygon(
+#    [
+#        (4.49543, -52.90580),
+#        (4.49543, -52.76597),
+#        (4.66471, -52.76597),
+#        (4.66471, -52.90580),
+#        (4.49543, -52.90580),
+#    ]
+#)
 LIM_AREA_GEOM = gpd.GeoDataFrame(index=[0], crs="epsg:4326", geometry=[LIM_AREA_POL])
 """Geometry used as area of interest of limited area tests."""
 
 
-def test_nc_simple_reader_conditions(input_files):
+def test_nc_simple_reader_conditions(input_files: list[Path]):
     """Test NcSimpleReader with conditions on variables."""
     # Define conditions
-    conditions = {
+    conditions : dict[str, dict[str, str | float]] = {
         "height": {"operator": "ge", "threshold": 4},  # height >= 4
         "classification": {"operator": "le", "threshold": 3},  # classification <= 3
         "sig0": {"operator": "gt", "threshold": 15},  # sig0 > 15
@@ -61,7 +61,7 @@ def test_nc_simple_reader_conditions(input_files):
     # Validate the data after filtering
     for var, condition in conditions.items():
         op = condition.get("operator")
-        val = condition.get("threshold")
+        val : float = float(condition.get("threshold", np.nan))
         if op == "ge":
             assert (reader.data[var] >= val).all(), f"{var} not >= {val}"
         elif op == "le":
@@ -73,19 +73,21 @@ def test_nc_simple_reader_conditions(input_files):
 
 
 def validate_conversion_to_nc(
-    read_data: xr.Dataset, converted_vars: list[str], first_file: str | Path
+    read_data: xr.Dataset,
+    converted_vars: list[str],
+    input_files: list[str] | list[Path],
 ) -> None:
     """Compare the start of a converted database to the first original netcdf file.
 
     Args:
         read_data: Data to validate.
         converted_vars: Names of variables to compare.
-        first_file: Netcdf file containing the expected data.
+        input_files: Netcdf files containing the expected data.
     Raises:
         AssertionError: If the data are too different.
     """
-    ncsimple = NcSimpleReader(str(first_file))
-    ncsimple.open_dataset()
+    ncsimple = NcSimpleReader(input_files)
+    ncsimple.open_mfdataset()
     validate_conversion(read_data, converted_vars, ncsimple.data, is_longer=False)
 
 
@@ -142,7 +144,9 @@ def validate_conversion(
 
 
 @pytest.mark.realdata
-def test_convert_zarr_full_area(input_files, first_file, tmp_folder):
+def test_convert_zarr_full_area(
+    input_files: list[Path], tmp_folder: Path
+):
     """Test zarr conversion without area_of_interest.
 
     It is compared to the input data.
@@ -159,7 +163,7 @@ def test_convert_zarr_full_area(input_files, first_file, tmp_folder):
     # Validation
     pixc_read = ZarrReader(output)
     pixc_read.read()
-    validate_conversion_to_nc(pixc_read.data, converted_vars, first_file)
+    validate_conversion_to_nc(pixc_read.data, converted_vars, input_files)
 
 
 @pytest.fixture(scope="session")
@@ -176,7 +180,7 @@ def converted_lim_gpkg(input_files, tmp_folder):
 
 @pytest.mark.realdata
 def test_convert_gpkg_and_zarr_limited_area(
-    input_files, first_file, tmp_folder, converted_lim_gpkg
+    input_files : list[Paths], first_file, tmp_folder, converted_lim_gpkg
 ):
     """Test geopackage and zarr conversion with area_of_interest.
 

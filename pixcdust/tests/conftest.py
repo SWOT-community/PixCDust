@@ -8,7 +8,7 @@ MOCK_DATA_DIR = Path(__file__).parent / "mock_data"
 SAMPLE_NC = MOCK_DATA_DIR / "swot_pixc.nc"
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser: pytest.Parser):
     parser.addoption(
         "--dl", action="store_true", default=False, help="run dowloaders tests"
     )
@@ -20,14 +20,14 @@ def pytest_addoption(parser):
     )
 
 
-def pytest_configure(config):
+def pytest_configure(config: pytest.Config):
     config.addinivalue_line("markers", "downloader: mark test as testing downloads")
     config.addinivalue_line(
         "markers", "realdata: mark test as requireing real SWOT data"
     )
 
 
-def pytest_collection_modifyitems(config, items):
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]):
     skip_dl = pytest.mark.skip(reason="need --dl option to run")
     skip_realdata = pytest.mark.skip(
         reason="need --realdata option and a configured input_folder"
@@ -52,7 +52,7 @@ def sample_nc() -> Path:
 
 
 @pytest.fixture(scope="session")
-def input_folder(tests_settings) -> Path:
+def input_folder(tests_settings: JsonTestsSettings) -> Path:
     try:
         return tests_settings.input_folder
     except KeyError:
@@ -60,20 +60,22 @@ def input_folder(tests_settings) -> Path:
 
 
 @pytest.fixture(scope="session")
-def input_files(input_folder) -> list[Path]:
-    return list(input_folder.glob("**/*nc"))
+def input_files(input_folder: Path) -> list[Path]:
+    files: list[Path] = sorted(input_folder.glob("**/*.nc"))
+    assert files, f"aucun .nc dans {input_folder.resolve()}"
+    return files
 
 
 @pytest.fixture(scope="session")
-def first_file(input_folder, sample_nc) -> Path:
-    return next(iter(input_folder.glob("**/*_20240803T*nc")), sample_nc)
+def first_file(input_files: list[Path], sample_nc: Path) -> Path:
+    return next(iter(input_files), sample_nc)
 
 
 @pytest.fixture(scope="session")
-def tmp_folder(tmp_path_factory) -> Path:
+def tmp_folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return tmp_path_factory.mktemp("pixcdust-test")
 
 
 @pytest.fixture()
-def hydroweb_env(tests_settings) -> None:
+def hydroweb_env(tests_settings: JsonTestsSettings) -> None:
     init_hydroweb_env(tests_settings)
