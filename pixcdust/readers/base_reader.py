@@ -119,7 +119,7 @@ class BaseReader:
     def data(self, obj: xr.Dataset) -> None:
         self._data = obj
 
-    def to_xarray(self) -> xr.Dataset | None:
+    def to_xarray(self) -> xr.Dataset:
         """Return an xarray.Dataset view from the database loaded.
 
         Returns:
@@ -128,16 +128,13 @@ class BaseReader:
 
         return self.data
 
-    def to_dataframe(self) -> pd.DataFrame | None:
+    def to_dataframe(self) -> pd.DataFrame:
         """Return a pandas.DataFrame view from the database loaded.
 
         Returns:
             DataFrame read.
         """
-        if self._data is not None:
-            return self.data.to_dataframe()
-        else:
-            return None
+        return self.data.to_dataframe()
 
     def to_geodataframe(
         self,
