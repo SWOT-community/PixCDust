@@ -8,6 +8,13 @@ from typing import Any
 from pixcdust.downloaders.hydroweb_next import PixCDownloader
 from pixcdust.downloaders.podaac import PodaacPixCDownloader
 
+DATES = (
+    # LOCALE timezone
+    datetime(2024, 8, 1, tzinfo=UTC),
+    datetime(2024, 8, 4, tzinfo=UTC),
+)
+AREA = "POLYGON((-1.50580 43.49543,-1.49597 43.49543,-1.49597 43.50471,-1.50580 43.50471,-1.50580 43.49543))"
+
 
 class JsonTestsSettings:
     """Reader-writer for the test configuration."""
@@ -78,52 +85,44 @@ def init_hydroweb_env(test_settings: JsonTestsSettings) -> None:
         os.environ["EODAG__HYDROWEB_NEXT__AUTH__CREDENTIALS__APIKEY"] = apikey
 
 
-def download_test_data(path_download: Path, backend: str) -> None:
+def download_test_data(
+    path_download: Path,
+    backend: str,
+    query_dates: tuple[datetime, datetime],
+    wkt_geometry: str,
+) -> None:
     """Download the test data from hydroweb.next.
 
     Args:
         path_download: where to store the test data.
     """
-    dates = (
-        # LOCALE timezone
-        datetime(2024, 8, 1, tzinfo=UTC),
-        datetime(2024, 8, 4, tzinfo=UTC),
-    )
-
-    # geometry = "POLYGON((-1.50580 43.39543,-1.36597 43.39543,-1.36597 43.56471,-1.50580 43.56471,-1.50580 43.39543))"
-    geometry = "POLYGON((-1.50580 43.49543,-1.49597 43.49543,-1.49597 43.50471,-1.50580 43.50471,-1.50580 43.49543))"
 
     pixcdownloader = PixCDownloader(
-        geometry,
-        dates,
+        wkt_geometry,
+        query_dates,
         backend=backend,
         verbose=3,
         path_download=str(path_download),
-        #        geometry, dates, backend=backend, verbose=0, path_download=str(path_download)
+        #        wkt_geometry, dates, backend=backend, verbose=0, path_download=str(path_download)
     )
     pixcdownloader.search_download()
 
 
-def download_test_data_podaac(path_download: Path) -> None:
+def download_test_data_podaac(
+    path_download: Path, query_dates: tuple[datetime, datetime], wkt_geometry: str
+) -> None:
     """Download the test data from podaac.
 
     Args:
         path_download: where to store the test data.
     """
-    dates = (
-        # LOCALE timezone
-        datetime(2024, 8, 1, tzinfo=UTC),
-        datetime(2024, 8, 3, tzinfo=UTC),
-    )
-
-    geometry = "POLYGON((-1.50580 43.49543,-1.49597 43.49543,-1.49597 43.50471,-1.50580 43.50471,-1.50580 43.49543))"
 
     pixcdownloader = PodaacPixCDownloader(
-        geometry,
-        dates,
+        wkt_geometry,
+        query_dates,
         verbose=3,
         path_download=str(path_download),
-        #        geometry, dates, backend=backend, verbose=0, path_download=str(path_download)
+        #        wkt_geometry, dates, backend=backend, verbose=0, path_download=str(path_download)
     )
     pixcdownloader.search_download()
 
@@ -177,8 +176,18 @@ if __name__ == "__main__":
     if args.download is None:
         if not check_test_data(path_download):
             # config changed and the data is missing.
-            download_test_data(path_download, "default")
+            download_test_data(
+                path_download,
+                "default",
+                DATES,
+                AREA,
+            )
     else:
         if args.download.lower() == "true":
             # download requested by user
-            download_test_data(path_download, "default")
+            download_test_data(
+                path_download,
+                "default",
+                DATES,
+                AREA,
+            )

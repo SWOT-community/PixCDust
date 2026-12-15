@@ -1,10 +1,11 @@
+from datetime import datetime
 from pathlib import Path
 
 import geopandas as gpd
 import pytest
 from shapely.geometry import Polygon
 
-from pixcdust.tests.init_tests import JsonTestsSettings, init_hydroweb_env
+from pixcdust.tests.init_tests import AREA, DATES, JsonTestsSettings, init_hydroweb_env
 
 MOCK_DATA_DIR = Path(__file__).parent / "mock_data"
 SAMPLE_NC = MOCK_DATA_DIR / "swot_pixc.nc"
@@ -107,6 +108,25 @@ def lim_area_geom(request: pytest.FixtureRequest) -> gpd.GeoDataFrame:
             ]
         )
     return gpd.GeoDataFrame(index=[0], crs="epsg:4326", geometry=[lim_area_pol])
+
+
+@pytest.fixture(scope="session")
+def query_dates() -> tuple[datetime, datetime]:
+    return DATES
+
+
+@pytest.fixture(scope="session")
+def wkt_geometry() -> str:
+    return AREA
+
+
+@pytest.fixture(scope="session")
+def expected_dl_size() -> dict[str, int]:
+
+    return {
+        "SWOT_L2_HR_PIXC_019_113_231L_20240803T194540_20240803T194551_PGD0_01.nc": 792274702,
+        "SWOT_L2_HR_PIXC_019_070_078L_20240802T062800_20240802T062805_PGD0_01.nc": 160376049,
+    }
 
 
 @pytest.fixture()

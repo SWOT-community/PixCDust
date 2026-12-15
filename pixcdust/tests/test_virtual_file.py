@@ -1,12 +1,18 @@
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import IO
 
 import earthaccess
 import fsspec
+import pytest
 
 from pixcdust.downloaders.hydroweb_next import Downloader
-from pixcdust.downloaders.podaac import PodaacDownloader, PodaacVirtualFile
+from pixcdust.downloaders.podaac import (
+    PodaacDownloader,
+    PodaacPixCDownloader,
+    PodaacVirtualFile,
+)
 from pixcdust.downloaders.virtual_file import VirtualFile
 
 CONTENT = b"\x89HDF\r\n\x1a\n"
@@ -88,3 +94,40 @@ def test_podaac_virtual_files_keep_nc():
     downloader.search_results = [granule]
 
     assert [f.name for f in downloader._virtual_files()] == ["a.nc"]
+
+
+@pytest.mark.downloader
+def test_podaac_lazy_download(
+    hydroweb_env,
+    input_folder: Path,
+    tmp_folder: Path,
+    query_dates: tuple[datetime, datetime],
+    wkt_geometry: str,
+    expected_dl_size: dict[str, int],
+):
+    """Test podaac downloader.
+
+    Require to have configured --podaac_auth with init_tests.py.
+    Only run with the option --ddl.
+    """
+    dl_dir = tmp_folder / "download_lazy_test"
+    pixcdownloader = PodaacPixCDownloader(
+        wkt_geometry,
+        query_dates,
+        verbose=3,
+        path_download=str(dl_dir),
+    )
+
+    files = pixcdownloader.download_lazy()
+    # Check that no files were DL
+    assert not any(dl_dir.iterdir())
+    all_input_files = sorted(input_folder.glob("**/*.nc"))
+
+    assert len(files) == len(all_input_files)
+
+    dl_files = []
+    for f in files:
+        dl_files.append(f.download(dl_dir))
+
+    for dl_f in dl_files:
+        assert dl_f.stat().st_size == expected_dl_size[dl_f.name]
