@@ -23,7 +23,6 @@ from pathlib import Path
 import dask
 import dask.distributed
 import dask.utils
-import fsspec
 import geopandas as gpd
 import pandas
 
@@ -36,7 +35,7 @@ CHUNK_SIZE = dask.utils.parse_bytes("2MiB")
 
 
 class Nc2ZarrConverter(Converter):
-    """Converter from official SWOT Pixel Cloud Netcdf to Shapefile database
+    """Converter from official SWOT Pixel Cloud Netcdf to Zarr v2
 
     Attributes:
         path_in: List of path of files to convert.
@@ -76,9 +75,6 @@ class Nc2ZarrConverter(Converter):
             area_of_interest=area_of_interest,
             conditions=conditions,
         )
-        self.__time_varname: str = TIME_VARNAME
-        self.__fs = fsspec.filesystem("file")
-        self.__chunk_size = dask.utils.parse_bytes("2MiB")
         self.__cst = NcSimpleConstants()
 
     def database_from_nc(self, path_out: str | Path, mode: str = "w") -> None:

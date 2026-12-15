@@ -1,4 +1,5 @@
 from pathlib import Path
+
 import pytest
 import xarray as xr
 
@@ -6,7 +7,7 @@ from pixcdust.readers import NcSimpleReader
 
 
 @pytest.mark.realdata
-def test_h3_conversion(first_file : Path):
+def test_h3_conversion(first_file: Path):
     """
     Test the conversion of the dataset to the H3 grid.
     """
@@ -29,7 +30,7 @@ def test_h3_conversion(first_file : Path):
 
 
 @pytest.mark.realdata
-def test_healpix_conversion(first_file : Path):
+def test_healpix_conversion(first_file: Path):
     """
     Test the conversion of the dataset to the HEALPix grid.
     """

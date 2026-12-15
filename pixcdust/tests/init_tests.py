@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from pixcdust.downloaders.hydroweb_next import PixCDownloader
-from pixcdust.downloaders.podaac import PodaacPixCDownloader 
+from pixcdust.downloaders.podaac import PodaacPixCDownloader
 
 
 class JsonTestsSettings:
