@@ -141,6 +141,32 @@ def test_convert_zarr_full_area(input_files: list[Path], tmp_folder: Path):
     validate_conversion_to_nc(pixc_read.data, converted_vars, input_files)
 
 
+def test_convert_gpkg_full_area_loop(input_files: list[Path], tmp_folder: Path):
+    """Test zarr conversion without area_of_interest.
+
+    It is compared to the input data.
+    """
+    # Conversion
+    output = str(tmp_folder / "zarr_conv_test_full_loop.gpkg")
+    converted_vars = ["height", "sig0", "classification"]
+    init = True
+    mode = "o"
+    for f in input_files:
+        pixc = Nc2GpkgConverter(
+            f,
+            variables=converted_vars,
+        )
+        pixc.database_from_nc(output, mode=mode)
+        if init:
+            mode = "w"
+            init = False
+
+    # Validation
+    pixc_read = GpkgReader(output)
+    pixc_read.read()
+    validate_conversion_to_nc(pixc_read.data, converted_vars, input_files)
+
+
 @pytest.fixture(scope="session")
 def converted_lim_gpkg(
     input_files: list[Path], tmp_folder: Path, lim_area_geom: gpd.GeoDataFrame
