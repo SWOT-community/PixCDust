@@ -25,7 +25,6 @@ from shapely.geometry import box
 
 from pixcdust.downloaders.virtual_file import VirtualFile
 from pixcdust.readers.gpkg import GpkgReader
-from pixcdust.readers.zarr import ZarrReader
 from pixcdust.tools import pipeline_pixc
 
 
@@ -124,11 +123,11 @@ def test_pipeline_hnext(query_dates, tmp_path, wkt_geometry):
             "--source", "hydroweb-eodag",
             "-d", str(tmp_path / "dl"),
             "-v", "height,sig0",
-            "zarr", str(tmp_path / "out.zarr"),
+            "gpkg", str(tmp_path / "out.gpkg"),
         ],
     )  # fmt: skip
     assert result.exit_code == 0, result.output
-    reader = ZarrReader(str(tmp_path / "out.zarr"))
+    reader = GpkgReader(str(tmp_path / "out.gpkg"))
     reader.read()
     assert len(reader.data) > 0
 
