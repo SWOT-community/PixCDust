@@ -26,6 +26,7 @@ Then, carefully store your API-Key :
 - (default backend) in an environment variable `export HYDROWEB_API_KEY="PLEASE_CHANGE_ME"`.
 - (eodag backend) in your eodag configuration file (usually ~/.config/eodag/eodag.yml, automatically generated the first time you use eodag) in auth/credentials/apikey="PLEASE_CHANGE_ME";
 - (eodag backend) or in an environment variable export EODAG__HYDROWEB_NEXT__AUTH__CREDENTIALS__APIKEY="PLEASE_CHANGE_ME".
+- (podaac backend) in an environment variable `export EARTHDATA_TOKEN="PLEASE_CHANGE_ME"`.
 
 ## 🪄 *Converters* 
 The converter classes allow you to create more easy-to-use databases than the original netcdf4 format. The various databases are designed for **local** studies, not for huge country-scale databases (though it should work, they will not be efficient).  
@@ -38,6 +39,11 @@ The reader classes allow you to read the original netcdf4 format or the database
 
 ## 🧰 *Tools*
 Here are some python script implementing the classes.
+- `python -m pixcdust.tools.convert_pixc`: converts SWOT PIXC NetCDF files to a database.
+- `python -m pixcdust.tools.pipeline_pixc`: downloads SWOT PIXC files over an area of interest, then converts them:
+```
+python -m pixcdust.tools.pipeline_pixc --aoi zone.gpkg --start 2024-08-01 --end 2024-08-03 -v height,sig0,classification gpkg out.gpkg
+```
 
 ## 🔶 *Discrete Global Grid System (experimental)*
 I enjoy DGGS a lot. It is pretty great if you want to perform on-the-fly "rasterization", partitionning, comparing pixels over time or space, etc.  
