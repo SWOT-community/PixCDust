@@ -17,15 +17,19 @@
 
 import datetime
 import os
+import re
 import zipfile
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import IO
 
+import fsspec
 import geopandas
 import py_hydroweb
 import shapely
 import tqdm
 from eodag import EODataAccessGateway, SearchResult, setup_logging
+from eodag.api.product import EOProduct
 
 from pixcdust.downloaders.virtual_file import VirtualFile
 
@@ -43,6 +47,40 @@ By default, current path is used.
 For more information, please refer to py_hydroweb Documentation 
 https://pypi.org/project/py-hydroweb/
 """
+
+
+NC_ASSET_PATTERN = r".*\.nc$"
+"""Regex matching the NetCDF assets of a hydroweb.next product."""
+
+
+class HydrowebVirtualFile(VirtualFile):
+    """Lazy reference to a NetCDF asset of a hydroweb.next product.
+
+    Attributes:
+        product: eodag product holding the asset.
+        asset_key: key of the asset in product.assets.
+    """
+
+    def __init__(self, product: EOProduct, asset_key: str):
+        """Hydroweb.next virtual file initialization.
+
+        Args:
+            product: eodag product holding the asset.
+            asset_key: key of the asset in product.assets.
+        """
+        self.product = product
+        self.asset_key = asset_key
+
+    @property
+    def name(self) -> str:
+        return self.asset_key
+
+    def open(self) -> IO[bytes]:
+        options = self.product.get_storage_options(self.asset_key)
+        path = options.pop("path")
+        fs, fs_path = fsspec.core.url_to_fs(path, **options)
+        # block_size=0: looks like hydroweb.next don't accept range requests for now.
+        return fs.open(fs_path, mode="rb", block_size=0)
 
 
 class Downloader(ABC):
@@ -312,9 +350,17 @@ class EODownloader(Downloader):
     def _download(self) -> list:
         # donwload only .nc asset
         downloaded_paths = self.dag.download_all(
-            self.search_results, asset=r".*\.nc$", output_dir=self.path_download
+            self.search_results, asset=NC_ASSET_PATTERN, output_dir=self.path_download
         )
         return downloaded_paths
+
+    def _virtual_files(self) -> list[VirtualFile]:
+        return [
+            HydrowebVirtualFile(product, asset_key)
+            for product in self.search_results
+            for asset_key in product.assets
+            if re.match(NC_ASSET_PATTERN, asset_key)
+        ]
 
 
 class DefaultDownloader(Downloader):
