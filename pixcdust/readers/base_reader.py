@@ -111,6 +111,8 @@ class BaseReader:
         Returns:
             Dataset read
         """
+        if self._data is None:
+            raise RuntimeError("data non initialisé : chargez les avant d'y acceder.")
         return self._data
 
     @data.setter

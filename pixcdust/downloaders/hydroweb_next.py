@@ -17,15 +17,21 @@
 
 import datetime
 import os
+import re
 import zipfile
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import IO
 
+import fsspec
 import geopandas
 import py_hydroweb
 import shapely
 import tqdm
 from eodag import EODataAccessGateway, SearchResult, setup_logging
+from eodag.api.product import EOProduct
+
+from pixcdust.downloaders.virtual_file import VirtualFile
 
 HELP_MESSAGE = """
 Download products from hydroweb.next (https://hydroweb.next.theia-land.fr)
@@ -41,6 +47,40 @@ By default, current path is used.
 For more information, please refer to py_hydroweb Documentation 
 https://pypi.org/project/py-hydroweb/
 """
+
+
+NC_ASSET_PATTERN = r".*\.nc$"
+"""Regex matching the NetCDF assets of a hydroweb.next product."""
+
+
+class HydrowebVirtualFile(VirtualFile):
+    """Lazy reference to a NetCDF asset of a hydroweb.next product.
+
+    Attributes:
+        product: eodag product holding the asset.
+        asset_key: key of the asset in product.assets.
+    """
+
+    def __init__(self, product: EOProduct, asset_key: str):
+        """Hydroweb.next virtual file initialization.
+
+        Args:
+            product: eodag product holding the asset.
+            asset_key: key of the asset in product.assets.
+        """
+        self.product = product
+        self.asset_key = asset_key
+
+    @property
+    def name(self) -> str:
+        return self.asset_key
+
+    def open(self) -> IO[bytes]:
+        options = self.product.get_storage_options(self.asset_key)
+        path = options.pop("path")
+        fs, fs_path = fsspec.core.url_to_fs(path, **options)
+        # block_size=0: looks like hydroweb.next don't accept range requests for now.
+        return fs.open(fs_path, mode="rb", block_size=0)
 
 
 class Downloader(ABC):
@@ -64,7 +104,7 @@ class Downloader(ABC):
     def __init__(
         self,
         collection_name: str,
-        geometry: str | list[str] | geopandas.GeoDataFrame | None = (None,),
+        geometry: str | list[str] | geopandas.GeoDataFrame | None = None,
         dates: tuple[datetime.date, datetime.date] | None = None,
         path_download: str | Path = "/tmp/hydroweb_next",
         verbose: int | None = 0,
@@ -146,13 +186,16 @@ class Downloader(ABC):
 
         return geom
 
-    def search_download(self, tolerance: float | None = None) -> None:
-        """Search files according to the query and download them.
+    def _search_all(self, tolerance: float | None = None) -> None:
+        """Run `_search` for each geometry of the query.
 
         Args:
             tolerance: Maximum tolerance of the geometry simplification.
                 Cf `self._explode_simplify_geometry`.
 
+        Raises:
+            AttributeError: if the geometry is not a WKT string,
+                a geopandas.GeoDataFrame or None.
         """
         if self.geometry is None:
             self._search(self.geometry)
@@ -172,6 +215,16 @@ class Downloader(ABC):
                 f"received {type(self.geometry)} instead"
             )
 
+    def search_download(self, tolerance: float | None = None) -> None:
+        """Search files according to the query and download them.
+
+        Args:
+            tolerance: Maximum tolerance of the geometry simplification.
+                Cf `self._explode_simplify_geometry`.
+
+        """
+        self._search_all(tolerance)
+
         # This command actually downloads the matching products
         downloaded_paths = self._download()
 
@@ -179,6 +232,30 @@ class Downloader(ABC):
             print(
                 f"No files downloaded! Verify API-KEY and/or product search configuration. {self.search_results}"
             )
+
+    def download_lazy(self, tolerance: float | None = None) -> list[VirtualFile]:
+        """Search files according to the query without downloading them.
+
+        Args:
+            tolerance: Maximum tolerance of the geometry simplification.
+                Cf `self._explode_simplify_geometry`.
+
+        Returns:
+            Virtual files to open or download later.
+        """
+        self._search_all(tolerance)
+        return self._virtual_files()
+
+    def _virtual_files(self) -> list[VirtualFile]:
+        """Build virtual files from self.search_results.
+
+        Raises:
+            NotImplementedError: if the backend cannot access files lazily.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} does not support lazy access, "
+            "use search_download instead."
+        )
 
     @abstractmethod
     def setup(self) -> None:
@@ -273,9 +350,17 @@ class EODownloader(Downloader):
     def _download(self) -> list:
         # donwload only .nc asset
         downloaded_paths = self.dag.download_all(
-            self.search_results, asset=r".*\.nc$", output_dir=self.path_download
+            self.search_results, asset=NC_ASSET_PATTERN, output_dir=self.path_download
         )
         return downloaded_paths
+
+    def _virtual_files(self) -> list[VirtualFile]:
+        return [
+            HydrowebVirtualFile(product, asset_key)
+            for product in self.search_results
+            for asset_key in product.assets
+            if re.match(NC_ASSET_PATTERN, asset_key)
+        ]
 
 
 class DefaultDownloader(Downloader):
@@ -350,7 +435,7 @@ class DefaultDownloader(Downloader):
         return self.downloaded_paths
 
 
-def PixCDownloader(*args, backend="default", **kwargs):
+def PixCDownloader(*args, backend="default", **kwargs) -> Downloader:
     """Downloader for SWOT Pixel Cloud files from  hydroweb.next initialization.
 
     Keyword Args:

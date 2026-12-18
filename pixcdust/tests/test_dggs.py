@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 import xarray as xr
 
@@ -5,14 +7,14 @@ from pixcdust.readers import NcSimpleReader
 
 
 @pytest.mark.realdata
-def test_h3_conversion(first_file):
+def test_h3_conversion(first_file: Path):
     """
     Test the conversion of the dataset to the H3 grid.
     """
     # Resolution can be parameterized based on what you want to test
     resolution = 8
 
-    reader = NcSimpleReader(first_file)
+    reader = NcSimpleReader(first_file.resolve())
     reader.read()
     # Run the H3 conversion function
     ds_h3 = reader.to_h3(variables="height", resolution=resolution)
@@ -28,13 +30,13 @@ def test_h3_conversion(first_file):
 
 
 @pytest.mark.realdata
-def test_healpix_conversion(first_file):
+def test_healpix_conversion(first_file: Path):
     """
     Test the conversion of the dataset to the HEALPix grid.
     """
     resolution = 10  # You can adjust resolution as needed
 
-    reader = NcSimpleReader(first_file)
+    reader = NcSimpleReader(first_file.resolve())
     reader.read()
     # Run the HEALPix conversion function
     ds_healpix = reader.to_healpix(variables="height", resolution=resolution)

@@ -18,16 +18,44 @@
 import os
 from datetime import date, datetime, time
 from pathlib import Path
+from typing import IO
 
 import earthaccess
 import shapely
 from shapely.geometry import shape
 
 from pixcdust.downloaders.hydroweb_next import Downloader
+from pixcdust.downloaders.virtual_file import VirtualFile
 
 HELP_MESSAGE = """
 Download products from podaac
 """
+
+
+class PodaacVirtualFile(VirtualFile):
+    """Lazy reference to a NetCDF file of a PO.DAAC granule.
+
+    Attributes:
+        url: HTTPS data link of the file.
+    """
+
+    def __init__(self, url: str):
+        """PO.DAAC virtual file initialization.
+
+        Args:
+            url: HTTPS data link of the file.
+        """
+        self.url = url
+
+    @property
+    def name(self) -> str:
+        return self.url.rsplit("/", 1)[-1]
+
+    def open(self) -> IO[bytes]:
+        return earthaccess.open([self.url])[0]
+
+    def download(self, dest_dir: str | Path) -> Path:
+        return Path(earthaccess.download([self.url], local_path=dest_dir)[0])
 
 
 class PodaacDownloader(Downloader):
@@ -148,8 +176,16 @@ class PodaacDownloader(Downloader):
             str(Path(path)) for path in paths if Path(path).suffix.lower() == ".nc"
         ]
 
+    def _virtual_files(self) -> list[VirtualFile]:
+        return [
+            PodaacVirtualFile(url)
+            for granule in self.search_results
+            for url in granule.data_links()
+            if url.lower().endswith(".nc")
+        ]
 
-def PodaacPixCDownloader(*args, **kwargs):
+
+def PodaacPixCDownloader(*args, **kwargs) -> Downloader:
     """Downloader for SWOT Pixel Cloud files from  PO.DAAC
 
     Keyword Args:

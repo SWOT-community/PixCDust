@@ -109,7 +109,7 @@ class ConverterWSE(Converter):
                 if var not in self.variables:
                     self.variables.append(var)
 
-    def _compute_wse(self, gdf):
+    def _compute_wse(self, gdf: gpd.GeoDataFrame):
         gdf[self._get_name_wse_var()] = (
             gdf[self._get_vars_wse_computation()[0]]
             - gdf[self._get_vars_wse_computation()[1]]

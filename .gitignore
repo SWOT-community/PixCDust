@@ -73,3 +73,6 @@ dmypy.json
 # Windows
 Thumbs.db
 ehthumbs.db
+
+# Local scratch folde
+scratch/
